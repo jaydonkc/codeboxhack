@@ -48,7 +48,7 @@ import ActivityDetail from "./src/components/ActivityDetail";
 import Onboarding from "./src/components/Onboarding";
 import { useStoredData } from "./src/components/useStoredData";
 import { useReducedMotion } from "./src/components/useReducedMotion";
-import { completeOnboarding, dismissFirstSavePrompt, toggleSavedExperience } from "./src/core/storage";
+import { completeOnboarding, dismissFirstSavePrompt, toggleDraftInterest, toggleSavedExperience } from "./src/core/storage";
 import ActivityPicker from "./src/components/ActivityPicker";
 import VisitDateField from "./src/components/VisitDateField";
 import FriendsPage, { GuideCover, type FriendsTab } from "./src/components/GuideLibrary";
@@ -199,9 +199,9 @@ function Elsewhere() {
   const reducedMotion = useReducedMotion();
   const appOpacity = useRef(new Animated.Value(1)).current;
   const [enteringDiscover, setEnteringDiscover] = useState(false);
-  const [launchStep, setLaunchStep] = useState<"onboarding" | "account" | "complete">("onboarding");
-  const [launchInterests, setLaunchInterests] = useState<string[] | null>(null);
-  const selectedLaunchInterests = launchInterests ?? (data.onboarding.step === "complete" ? data.interests : data.onboarding.draftInterests);
+  const [launchOverride, setLaunchStep] = useState<"onboarding" | "account" | "complete" | null>(null);
+  // Resolve the initial screen from restored data, after the hydration gate below.
+  const launchStep = launchOverride ?? (data.onboarding.step === "complete" ? "complete" : "onboarding");
   const [page, setPage] = useState<Page>("discover"),
     [sheet, setSheet] = useState<Sheet>(null);
   const [selected, setSelected] = useState("sloma"),
@@ -1454,15 +1454,10 @@ function Elsewhere() {
       <View style={s.outer}>
         <StatusBar style="light" />
         <SafeAreaView style={s.app} edges={["top", "bottom"]}>
-          <Onboarding selected={selectedLaunchInterests}
-            onToggle={(interest) => setLaunchInterests(selectedLaunchInterests.includes(interest)
-              ? selectedLaunchInterests.filter((value) => value !== interest)
-              : [...selectedLaunchInterests, interest])}
+          <Onboarding selected={data.onboarding.draftInterests}
+            onToggle={(interest) => setData((d) => toggleDraftInterest(d, interest))}
             onComplete={(skip) => {
-              setData((d) => completeOnboarding({
-                ...d,
-                onboarding: { ...d.onboarding, step: "interests", draftInterests: skip ? d.interests : selectedLaunchInterests },
-              }));
+              setData((d) => completeOnboarding(d, skip));
               setLaunchStep("account");
             }}
             saveError={saveError} onRetrySave={retrySave} />
@@ -1488,7 +1483,13 @@ function Elsewhere() {
             setMap(false);
             nav("discover");
           }}>Continue as Jaydon</Button>
-          <Button secondary onPress={() => setLaunchStep("onboarding")}>Back</Button>
+          <Button secondary onPress={() => {
+            setData((d) => ({
+              ...d,
+              onboarding: { ...d.onboarding, step: "interests", draftInterests: [...d.interests] },
+            }));
+            setLaunchStep("onboarding");
+          }}>Back</Button>
           </View>
         </SafeAreaView>
       </View>
